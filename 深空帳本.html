@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>深空帳本 · 雙幣別自動記帳</title>
+  <style>
+    :root {
+      --bg-dark: #070b18;
+      --bg-mid: #121a35;
+      --card: rgba(19, 26, 52, 0.88);
+      --card-inner: rgba(10, 15, 32, 0.72);
+      --border: rgba(212, 175, 55, 0.28);
+      --border-soft: rgba(255, 255, 255, 0.08);
+      --gold: #e6c675;
+      --gold-bright: #f5df9c;
+      --gold-bar: linear-gradient(90deg, #9a7528, #e6c675);
+      --text: #f3f5fc;
+      --muted: #98a2bf;
+      --danger: #e57373;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background:
+        radial-gradient(circle at 20% 10%, rgba(230, 198, 117, 0.08), transparent 35%),
+        radial-gradient(circle at 80% 30%, rgba(65, 95, 180, 0.16), transparent 40%),
+        linear-gradient(180deg, #131b36 0%, #090e1f 55%, #060914 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 18px 14px 70px;
+    }
+
+    .container { max-width: 480px; margin: 0 auto; }
+
+    /* ===== Header (頭像與名稱可自訂) ===== */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 18px;
+      padding: 4px 2px;
+    }
+    .avatar-wrap {
+      position: relative;
+      width: 62px;
+      height: 62px;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .avatar-img {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid var(--gold);
+      background: #1b2442;
+      display: block;
+    }
+    .avatar-badge {
+      position: absolute;
+      right: -2px;
+      bottom: -2px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--gold);
+      color: #141926;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #0b1020;
+    }
+    #avatar-input { display: none; }
+
+    .header-info { flex: 1; min-width: 0; }
+    .header-info h1 {
+      font-size: 1.35rem;
+      color: var(--gold);
+      letter-spacing: 2px;
+      font-weight: 700;
+    }
+    .user-name-edit {
+      font-size: 0.92rem;
+      color: #dce2f5;
+      margin-top: 2px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-bottom: 1px dashed transparent;
+    }
+    .user-name-edit:hover { border-bottom-color: var(--gold); }
+    .sub-en {
+      font-size: 0.68rem;
+      color: var(--muted);
+      letter-spacing: 1.8px;
+      margin-top: 3px;
+    }
+
+    .sync-btn {
+      background: rgba(230, 198, 117, 0.12);
+      border: 1px solid var(--border);
+      color: var(--gold);
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* ===== Tabs ===== */
+    .tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border-soft);
+      padding-bottom: 8px;
+    }
+    .tab-btn {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 0.92rem;
+      padding: 8px 4px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tab-btn.active {
+      color: var(--gold);
+      font-weight: 700;
+      background: rgba(230, 198, 117, 0.12);
+    }
+
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* ===== Top Summary Strip ===== */
+    .summary-strip {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      border-left: 3px solid var(--gold);
+      padding: 4px 0 4px 12px;
+      margin-bottom: 16px;
+      font-size: 0.88rem;
+    }
+    .summary-strip span strong { color: var(--gold); font-weight: 700; }
+
+    /* ===== Cards ===== */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      margin-bottom: 18px;
+      backdrop-filter: blur(8px);
+    }
+    .card-title {
+      font-size: 0.98rem;
+      color: var(--gold);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    label.field-label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    input[type="date"], input[type="number"], input[type="text"], select {
+      width: 100%;
+      background: var(--card-inner);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-size: 0.95rem;
+      margin-bottom: 14px;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--gold); }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .chip {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text);
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .chip.active {
+      background: rgba(230, 198, 117, 0.18);
+      border-color: var(--gold);
+      color: var(--gold);
+      font-weight: 600;
+    }
+
+    .btn-row { display: flex; justify-content: flex-end; gap: 10px; }
+    .btn {
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .btn-clear { background: transparent; border-color: rgba(255,255,255,0.22); color: var(--muted); }
+    .btn-primary {
+      background: linear-gradient(135deg, #dfbe68, #a37d2b);
+      color: #141926;
+      font-weight: 700;
+    }
+
+    /* ===== Month / Year Switcher ===== */
+    .nav-row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .nav-row.compact { justify-content: space-between; margin-bottom: 12px; }
+    .circle-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--gold);
+      cursor: pointer;
+      font-size: 1rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pill-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    .nav-label { font-size: 1rem; color: var(--text); letter-spacing: 1px; font-weight: 600; }
+
+    /* ===== Big Hero Total Card ===== */
+    .hero-box {
+      background: linear-gradient(160deg, rgba(34, 43, 80, 0.78), rgba(14, 20, 42, 0.92));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 14px;
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    .hero-sub { font-size: 0.8rem; color: var(--muted); margin-bottom: 8px; }
+    .hero-dual {
+      display: flex;
+      justify-content: center;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+    }
+    .hero-amt { font-size: 1.7rem; font-weight: 700; color: #f0f3ff; letter-spacing: 0.5px; }
+    .hero-amt.hk { font-size: 1.35rem; color: #9ec5fe; }
+    .hero-note { font-size: 0.74rem; color: var(--muted); margin-top: 8px; }
+
+    /* ===== Record Cards (單筆只顯示 TWD) ===== */
+    .record-list { display: flex; flex-direction: column; gap: 10px; }
+    .record-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 11px 13px;
+    }
+    .rec-main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .rec-cat { font-size: 0.92rem; font-weight: 600; color: var(--text); }
+    .rec-date { font-size: 0.78rem; color: var(--muted); }
+    .rec-badge {
+      font-size: 0.66rem;
+      padding: 1px 6px;
+      border-radius: 6px;
+      background: rgba(230, 198, 117, 0.16);
+      color: var(--gold);
+    }
+    .rec-item-note { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+    .rec-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .rec-amt { font-size: 1rem; font-weight: 700; color: var(--gold); }
+    .del-btn {
+      background: transparent;
+      border: 1px solid rgba(229, 115, 115, 0.45);
+      color: var(--danger);
+      border-radius: 6px;
+      padding: 3px 7px;
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+
+    /* ===== 6-Month Trend Bars (月度分析) ===== */
+    .trend-list { display: flex; flex-direction: column; gap: 12px; }
+    .trend-row {
+      display: grid;
+      grid-template-columns: 42px 1fr auto;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.85rem;
+    }
+    .trend-month { color: var(--muted); }
+    .bar-track {
+      height: 7px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill { height: 100%; background: var(--gold-bar); border-radius: 999px; }
+    .trend-vals { text-align: right; font-size: 0.76rem; line-height: 1.35; }
+    .trend-vals .v-nt { color: var(--gold); }
+    .trend-vals .v-hk { color: #9ec5fe; }
+
+    /* ===== Category Grid Cards ===== */
+    .cat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .cat-card {
+      background: rgba(12, 17, 36, 0.8);
+      border: 1px solid rgba(212, 175, 55, 0.22);
+      border-radius: 14px;
+      padding: 12px 8px;
+      text-align: center;
+    }
+    .cat-icon { font-size: 1.15rem; margin-bottom: 4px; }
+    .cat-name { font-size: 0.76rem; color: var(--muted); margin-bottom: 6px; }
+    .cat-nt { font-size: 0.88rem; font-weight: 700; color: var(--gold); }
+    .cat-hk { font-size: 0.78rem; font-weight: 600; color: #9ec5fe; margin-top: 2px; }
+
+    .empty { text-align: center; color: var(--muted); padding: 26px 0; font-size: 0.86rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 頂部：頭像點擊上傳、名稱點擊修改 -->
+    <header>
+      <div class="avatar-wrap" onclick="document.getElementById('avatar-input').click()" title="點擊更換頭像">
+        <img id="avatar-img" class="avatar-img" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%231b2442'/><text x='50' y='58' font-size='42' text-anchor='middle' fill='%23e6c675'>✦</text></svg>" alt="頭像" />
+        <div class="avatar-badge">✎</div>
+        <input type="file" id="avatar-input" accept="image/*" />
+      </div>
+      <div class="header-info">
+        <h1>深空帳本</h1>
+        <div class="user-name-edit" onclick="editUserName()" title="點擊修改名稱">
+          <span id="user-name-text">點擊設定名稱</span>
+          <span style="font-size:0.75rem;color:var(--muted);">✎</span>
+        </div>
+        <div class="sub-en">LOVE &amp; DEEPSPACE · TRACKER</div>
+      </div>
+      <button class="sync-btn" onclick="loadRecords()">↻ 同步</button>
+    </header>
+
+    <!-- 分頁切換 -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('log', this)">記帳</button>
+      <button class="tab-btn" onclick="switchTab('month', this)">月度分析</button>
+      <button class="tab-btn" onclick="switchTab('year', this)">年度總覽</button>
+    </div>
+
+    <!-- ==================== 分頁 1：記帳 ==================== -->
+    <section id="page-log" class="page active">
+      <div class="summary-strip">
+        <span>當月總計</span>
+        <span><strong id="strip-nt">NT$0</strong></span>
+        <span><strong id="strip-hk" style="color:#9ec5fe;">≈ HK$0</strong></span>
+      </div>
+
+      <div class="card">
+        <div class="card-title">✦ 新增消費紀錄</div>
+        <label class="field-label">日期</label>
+        <input type="date" id="input-date" />
+
+        <label class="field-label">消費金額 (NT$)</label>
+        <input type="number" id="input-amount" placeholder="0" min="0" step="any" />
+
+        <label class="field-label">備註（選填）</label>
+        <input type="text" id="input-item" placeholder="例如：小月卡、限定禮包..." />
+
+        <label class="field-label">消費類型</label>
+        <div class="chips" id="form-cats"></div>
+
+        <div class="btn-row">
+          <button class="btn btn-clear" onclick="clearForm()">清除</button>
+          <button class="btn btn-primary" onclick="submitManual()">✦ 記錄消費</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="nav-row compact">
+          <div class="card-title" style="margin-bottom:0;">本月消費紀錄</div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button class="circle-btn" onclick="changeMonth(-1)">‹</button>
+            <span class="nav-label" id="log-month-label" style="font-size:0.9rem;"></span>
+            <button class="circle-btn" onclick="changeMonth(1)">›</button>
+            <button class="pill-btn" onclick="resetToToday()">本月</button>
+          </div>
+        </div>
+
+        <div class="chips" id="filter-cats"></div>
+
+        <div class="hero-box">
+          <div class="hero-sub">當月現金支出（含約略港幣換算）</div>
+          <div class="hero-dual">
+            <span class="hero-amt" id="log-hero-nt">NT$0</span>
+            <span class="hero-amt hk" id="log-hero-hk">≈ HK$0</span>
+          </div>
+          <div class="hero-note" id="rate-note-1"></div>
+        </div>
+
+        <!-- 單筆明細只顯示 NT$ -->
+        <div class="record-list" id="record-list">
+          <div class="empty">讀取中...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 分頁 2：月度分析 ==================== -->
+    <section id="page-month" class="page">
+      <div class="nav-row">
+        <button class="circle-btn" onclick="changeMonth(-1)">‹</button>
+        <span class="nav-label" id="analysis-month-label"></span>
+        <button class="circle-btn" onclick="changeMonth(1)">›</button>
+        <button class="pill-btn" onclick="resetToToday()">回到本月</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">本月消費概覽</div>
+        <div id="month-overview-cats" class="cat-grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">近 6 個月趨勢</div>
+        <div id="trend-list" class="trend-list"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 分頁 3：年度總覽 ==================== -->
+    <section id="page-year" class="page">
+      <div class="nav-row">
+        <button class="circle-btn" onclick="changeYear(-1)">‹</button>
+        <span class="nav-label" id="year-label"></span>
+        <button class="circle-btn" onclick="changeYear(1)">›</button>
+        <button class="pill-btn" onclick="resetToToday()">回到本年</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">年度消費彙總</div>
+        <div class="hero-box">
+          <div class="hero-sub"><span id="year-hero-title"></span> 年度總計</div>
+          <div class="hero-dual">
+            <span class="hero-amt" id="year-hero-nt">NT$0</span>
+            <span class="hero-amt hk" id="year-hero-hk">≈ HK$0</span>
+          </div>
+          <div class="hero-note" id="rate-note-2"></div>
+        </div>
+
+        <div class="card-title" style="font-size:0.88rem;color:var(--muted);margin-bottom:10px;">各類型現金消費</div>
+        <div id="year-cats" class="cat-grid"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // ★ 部署好 Google Apps Script 後，把網址貼在這裡就會自動同步
+    const API_URL = 'https://script.google.com/macros/s/AKfycbzVCEkb-XQwAofIKSbfT1AcRLzuCph8qZ8jGdXFTCjSvFKANw8Y0FePc1iZe9Ts_kvrmQ/exec';
+
+    // ★ TWD 換算 HKD 匯率設定：預設 1 HK$ ≈ 4.1 NT$（連網後會自動抓即時匯率覆蓋）
+    let TWD_PER_HKD = 4.1;
+
+    const CATEGORIES = [
+      { name: '儲值', icon: '💳' },
+      { name: '月卡', icon: '🌙' },
+      { name: '週卡', icon: '🗓️' },
+      { name: '密約', icon: '💌' },
+      { name: '禮包', icon: '🎁' },
+      { name: '周邊', icon: '🛍️' },
+      { name: '其他', icon: '✨' }
+    ];
+
+    let selectedFormCat = '密約';
+    let activeFilter = '全部';
+    let allRecords = [];
+    let currentYear = new Date().getFullYear();
+    let currentMonth = new Date().getMonth() + 1;
+
+    document.getElementById('input-date').valueAsDate = new Date();
+    document.getElementById('rate-note-1').textContent = `預設匯率：1 HK$ ≈ ${TWD_PER_HKD} NT$`;
+    document.getElementById('rate-note-2').textContent = `預設匯率：1 HK$ ≈ ${TWD_PER_HKD} NT$（依台幣總額換算）`;
+
+    // ===== 1. 頭像與名稱自訂 =====
+    function loadProfile() {
+      const savedName = localStorage.getItem('lad_user_name');
+      if (savedName) document.getElementById('user-name-text').textContent = savedName;
+      const savedAvatar = localStorage.getItem('lad_user_avatar');
+      if (savedAvatar) document.getElementById('avatar-img').src = savedAvatar;
+    }
+
+    function editUserName() {
+      const current = localStorage.getItem('lad_user_name') || '';
+      const next = prompt('請輸入想顯示的名稱：', current);
+      if (next !== null) {
+        const clean = next.trim() || '點擊設定名稱';
+        localStorage.setItem('lad_user_name', clean);
+        document.getElementById('user-name-text').textContent = clean;
+      }
+    }
+
+    document.getElementById('avatar-input').addEventListener('change', function (e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        const dataUrl = ev.target.result;
+        document.getElementById('avatar-img').src = dataUrl;
+        try {
+          localStorage.setItem('lad_user_avatar', dataUrl);
+        } catch (err) {
+          alert('這張圖片檔案較大，已先為你顯示，建議換張小一點的圖片才能永久記住喔！');
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // ===== 2. 分頁與月份控制 =====
+    function switchTab(id, btn) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('page-' + id).classList.add('active');
+      btn.classList.add('active');
+      renderAll();
+    }
+
+    function changeMonth(delta) {
+      currentMonth += delta;
+      if (currentMonth > 12) { currentMonth = 1; currentYear++; }
+      if (currentMonth < 1) { currentMonth = 12; currentYear--; }
+      renderAll();
+    }
+
+    function changeYear(delta) {
+      currentYear += delta;
+      renderAll();
+    }
+
+    function resetToToday() {
+      const now = new Date();
+      currentYear = now.getFullYear();
+      currentMonth = now.getMonth() + 1;
+      renderAll();
+    }
+
+    function renderChips() {
+      document.getElementById('form-cats').innerHTML = CATEGORIES.map(c =>
+        `<button class="chip ${selectedFormCat === c.name ? 'active' : ''}" onclick="selectedFormCat='${c.name}';renderChips()">${c.icon} ${c.name}</button>`
+      ).join('');
+
+      document.getElementById('filter-cats').innerHTML =
+        `<button class="chip ${activeFilter === '全部' ? 'active' : ''}" onclick="activeFilter='全部';renderChips();renderAll()">全部</button>` +
+        CATEGORIES.map(c =>
+          `<button class="chip ${activeFilter === c.name ? 'active' : ''}" onclick="activeFilter='${c.name}';renderChips();renderAll()">${c.icon} ${c.name}</button>`
+        ).join('');
+    }
+
+    function clearForm() {
+      document.getElementById('input-amount').value = '';
+      document.getElementById('input-item').value = '';
+    }
+
+    // ===== 3. 讀取與新增資料 =====
+    async function loadRecords() {
+      const listEl = document.getElementById('record-list');
+      if (API_URL.includes('貼上你的')) {
+        allRecords = JSON.parse(localStorage.getItem('lad_local_records') || '[]');
+        renderAll();
+        return;
+      }
+      listEl.innerHTML = '<div class="empty">正在同步紀錄...</div>';
+      try {
+        const res = await fetch(API_URL);
+        const json = await res.json();
+        allRecords = json.records || [];
+        renderAll();
+      } catch (e) {
+        listEl.innerHTML = '<div class="empty">尚未連上雲端，請確認 Apps Script 網址與權限</div>';
+      }
+    }
+
+    async function submitManual() {
+      const date = document.getElementById('input-date').value;
+      const amount = parseFloat(document.getElementById('input-amount').value);
+      const item = document.getElementById('input-item').value.trim();
+
+      if (!date || isNaN(amount) || amount <= 0) {
+        alert('請填寫有效的日期與金額');
+        return;
+      }
+
+      const payload = { date, currency: 'NT$', amount, category: selectedFormCat, item: item || selectedFormCat, source: '手動紀錄', id: Date.now() };
+      clearForm();
+
+      if (API_URL.includes('貼上你的')) {
+        allRecords.push(payload);
+        localStorage.setItem('lad_local_records', JSON.stringify(allRecords));
+        renderAll();
+        return;
+      }
+
+      try {
+        await fetch(API_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        setTimeout(loadRecords, 800);
+      } catch (e) {
+        alert('送出失敗，請稍後再試');
+      }
+    }
+
+    function deleteLocalRecord(id) {
+      if (!API_URL.includes('貼上你的')) {
+        alert('雲端自動紀錄請直接至 Google 試算表刪除喔！');
+        return;
+      }
+      allRecords = allRecords.filter(r => r.id !== id);
+      localStorage.setItem('lad_local_records', JSON.stringify(allRecords));
+      renderAll();
+    }
+
+    // ===== 4. 金額計算（全部統一為 TWD 並換算 HKD） =====
+    function sumTWD(list) {
+      let total = 0;
+      list.forEach(r => {
+        const amt = Number(r.amount || 0);
+        if (r.currency === 'HK$') total += amt * TWD_PER_HKD;
+        else total += amt;
+      });
+      return Math.round(total);
+    }
+
+    function toHKD(twd) {
+      return Math.round((twd / TWD_PER_HKD) * 10) / 10;
+    }
+
+    function fmt(n) { return Number(n || 0).toLocaleString(); }
+
+    function renderAll() {
+      const ym = `${currentYear}-${String(currentMonth).padStart(2, '0')}`;
+      const ymLabel = `${currentYear} / ${String(currentMonth).padStart(2, '0')}`;
+      document.getElementById('log-month-label').textContent = ymLabel;
+      document.getElementById('analysis-month-label').textContent = ymLabel;
+      document.getElementById('year-label').textContent = currentYear;
+      document.getElementById('year-hero-title').textContent = currentYear;
+
+      // 當月總計（顯示 NT$ + 換算 HK$）
+      const monthRecs = allRecords.filter(r => r.date && r.date.startsWith(ym));
+      const mTWD = sumTWD(monthRecs);
+      const mHKD = toHKD(mTWD);
+      document.getElementById('strip-nt').textContent = `NT$${fmt(mTWD)}`;
+      document.getElementById('strip-hk').textContent = `≈ HK$${fmt(mHKD)}`;
+      document.getElementById('log-hero-nt').textContent = `NT$${fmt(mTWD)}`;
+      document.getElementById('log-hero-hk').textContent = `≈ HK$${fmt(mHKD)}`;
+
+      // 記帳單筆明細（只顯示 NT$）
+      const filtered = activeFilter === '全部' ? monthRecs : monthRecs.filter(r => r.category === activeFilter);
+      const listEl = document.getElementById('record-list');
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<div class="empty">本月尚無消費紀錄</div>';
+      } else {
+        filtered.sort((a, b) => b.date.localeCompare(a.date));
+        listEl.innerHTML = filtered.map(r => {
+          const catObj = CATEGORIES.find(c => c.name === r.category) || { icon: '✨' };
+          const shortDate = r.date.slice(5).replace('-', '/');
+          const rowTWD = r.currency === 'HK$' ? Math.round(Number(r.amount) * TWD_PER_HKD) : Number(r.amount || 0);
+          return `
+            <div class="record-item">
+              <div>
+                <div class="rec-main">
+                  <span class="rec-cat">${catObj.icon} ${r.category}</span>
+                  <span class="rec-date">${shortDate}</span>
+                  ${r.source && r.source.includes('自動') ? '<span class="rec-badge">Play 自動</span>' : ''}
+                </div>
+                ${r.item && r.item !== r.category ? `<div class="rec-item-note">${r.item}</div>` : ''}
+              </div>
+              <div class="rec-right">
+                <span class="rec-amt">NT$${fmt(rowTWD)}</span>
+                <button class="del-btn" onclick="deleteLocalRecord(${r.id || 0})">刪除</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // 月度分析 - 本月分類卡片（顯示 NT$ + 換算 HK$）
+      document.getElementById('month-overview-cats').innerHTML = CATEGORIES.map(c => {
+        const twd = sumTWD(monthRecs.filter(r => r.category === c.name));
+        const hkd = toHKD(twd);
+        return `
+          <div class="cat-card">
+            <div class="cat-icon">${c.icon}</div>
+            <div class="cat-name">${c.name}</div>
+            <div class="cat-nt">NT$${fmt(twd)}</div>
+            <div class="cat-hk">≈ HK$${fmt(hkd)}</div>
+          </div>
+        `;
+      }).join('');
+
+      // 月度分析 - 近 6 個月趨勢條（顯示 NT$ + 換算 HK$）
+      const trendData = [];
+      let maxTWD = 1;
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date(currentYear, currentMonth - 1 - i, 1);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        const twd = sumTWD(allRecords.filter(r => r.date && r.date.startsWith(key)));
+        if (twd > maxTWD) maxTWD = twd;
+        trendData.push({ label: `${d.getMonth() + 1}月`, twd, hkd: toHKD(twd) });
+      }
+      document.getElementById('trend-list').innerHTML = trendData.map(t => `
+        <div class="trend-row">
+          <div class="trend-month">${t.label}</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${(t.twd / maxTWD) * 100}%"></div></div>
+          <div class="trend-vals">
+            <div class="v-nt">NT$${fmt(t.twd)}</div>
+            <div class="v-hk">≈ HK$${fmt(t.hkd)}</div>
+          </div>
+        </div>
+      `).join('');
+
+      // 年度總覽（顯示 NT$ + 換算 HK$）
+      const yearRecs = allRecords.filter(r => r.date && r.date.startsWith(String(currentYear)));
+      const yTWD = sumTWD(yearRecs);
+      document.getElementById('year-hero-nt').textContent = `NT$${fmt(yTWD)}`;
+      document.getElementById('year-hero-hk').textContent = `≈ HK$${fmt(toHKD(yTWD))}`;
+
+      document.getElementById('year-cats').innerHTML = CATEGORIES.map(c => {
+        const twd = sumTWD(yearRecs.filter(r => r.category === c.name));
+        const hkd = toHKD(twd);
+        return `
+          <div class="cat-card">
+            <div class="cat-icon">${c.icon}</div>
+            <div class="cat-name">${c.name}</div>
+            <div class="cat-nt">NT$${fmt(twd)}</div>
+            <div class="cat-hk">≈ HK$${fmt(hkd)}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ===== 5. 自動抓取當下即時 TWD / HKD 匯率 =====
+    async function fetchLiveRate() {
+      try {
+        const res = await fetch('https://open.er-api.com/v6/latest/HKD');
+        const json = await res.json();
+        if (json && json.rates && json.rates.TWD) {
+          TWD_PER_HKD = Math.round(json.rates.TWD * 100) / 100;
+          document.getElementById('rate-note-1').textContent = `即時匯率：1 HK$ ≈ ${TWD_PER_HKD} NT$`;
+          document.getElementById('rate-note-2').textContent = `即時匯率：1 HK$ ≈ ${TWD_PER_HKD} NT$（依台幣總額換算）`;
+          renderAll();
+        }
+      } catch (e) {
+        // 離線或抓取失敗時，自動沿用預設值 4.1
+      }
+    }
+
+    loadProfile();
+    renderChips();
+    fetchLiveRate();
+    loadRecords();
+  </script>
+</body>
+</html>
